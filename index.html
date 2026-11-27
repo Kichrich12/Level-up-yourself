@@ -1670,6 +1670,10 @@ function render() {
 
 // Сбрасываем прокрутку при переходе между экранами приложения.
 // Два кадра нужны, чтобы Safari на iPhone успел применить смену видимости блоков.
+// Запоминаем позицию списка направлений, чтобы после возврата
+// пользователь продолжал с того же места.
+let homeScrollPosition = 0;
+
 function resetViewScroll() {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
@@ -1681,6 +1685,17 @@ function resetViewScroll() {
   });
 }
 
+function restoreHomeScroll() {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      window.scrollTo(0, homeScrollPosition);
+      if (document.scrollingElement) document.scrollingElement.scrollTop = homeScrollPosition;
+      document.documentElement.scrollTop = homeScrollPosition;
+      document.body.scrollTop = homeScrollPosition;
+    });
+  });
+}
+
 function showHome() {
   activeId = null;
 
@@ -1688,10 +1703,14 @@ function showHome() {
   document.getElementById("detail").classList.add("hidden");
 
   render();
-  resetViewScroll();
+  restoreHomeScroll();
 }
 
 function openArea(id) {
+  // Сохраняем точное положение страницы до перехода в направление.
+  homeScrollPosition = window.scrollY ||
+    (document.scrollingElement && document.scrollingElement.scrollTop) || 0;
+
   activeId = id;
 
   document.getElementById("home").classList.add("hidden");
