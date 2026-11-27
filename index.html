@@ -1677,11 +1677,10 @@ let homeScrollPosition = 0;
 function resetViewScroll() {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      window.scrollTo({
-        left: 0,
-        top: 0,
-        behavior: "smooth"
-      });
+      window.scrollTo(0, 0);
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     });
   });
 }
@@ -1716,11 +1715,16 @@ function openArea(id) {
 
   activeId = id;
 
+  // Сбрасываем прокрутку до показа направления:
+  // экран сразу появляется сверху, без видимого пролистывания.
   document.getElementById("home").classList.add("hidden");
+  window.scrollTo(0, 0);
+  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
   document.getElementById("detail").classList.remove("hidden");
 
   render();
-  resetViewScroll();
 }
 
 function renderDetail(area) {
