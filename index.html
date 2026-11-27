@@ -1677,10 +1677,11 @@ let homeScrollPosition = 0;
 function resetViewScroll() {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      window.scrollTo(0, 0);
-      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
+      window.scrollTo({
+        left: 0,
+        top: 0,
+        behavior: "smooth"
+      });
     });
   });
 }
