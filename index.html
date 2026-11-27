@@ -187,8 +187,26 @@ h2 {
   font-size: 18px; line-height: 1; cursor: grab; touch-action: none;
   user-select: none;
 }
-.area.dragging { opacity: .48; border-style: dashed; }
-.area.drop-target { border-color: var(--gold-light); box-shadow: 0 0 0 2px #d7b66b35; }
+.area.dragging {
+  opacity: .22;
+  border: 1px dashed var(--gold-light);
+  box-shadow: inset 0 0 0 1px #d7b66b20;
+}
+.area.drop-target {
+  border-color: var(--gold-light);
+  box-shadow: 0 0 0 2px #d7b66b35;
+}
+.area-drag-ghost {
+  position: fixed !important;
+  z-index: 9999 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  opacity: .98 !important;
+  transform: scale(1.035) rotate(.6deg);
+  box-shadow: 0 22px 55px #000b, 0 0 0 1px #f0d99c88 !important;
+  transition: box-shadow .12s ease, transform .12s ease;
+  will-change: left, top;
+}
 
 .area-name {
   font-family: Georgia, serif;
@@ -1978,42 +1996,33 @@ document.getElementById("areas").addEventListener("click", e => {
   }
 });
 
-// Надёжное перетаскивание направлений мышью и пальцем.
+// Перетаскивание направлений с эффектом подъёма и автопрокруткой.
 let draggedAreaElement = null;
+let draggedAreaGhost = null;
 let draggedPointerId = null;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+let dragPointerX = 0;
+let dragPointerY = 0;
+let dragScrollFrame = null;
 const areasContainer = document.getElementById("areas");
 
-function finishAreaDrag() {
-  if (!draggedAreaElement) return;
-  areasContainer.querySelectorAll(".area").forEach(card => card.classList.remove("dragging", "drop-target"));
-  const ids = [...areasContainer.querySelectorAll(".area[data-area-id]")].map(card => card.dataset.areaId);
-  const byId = new Map(data.areas.map(area => [area.id, area]));
-  data.areas = ids.map(id => byId.get(id)).filter(Boolean);
-  draggedAreaElement = null;
-  draggedPointerId = null;
-  localStorage.setItem(KEY, JSON.stringify(data));
+function moveAreaGhost() {
+  if (!draggedAreaGhost) return;
+  draggedAreaGhost.style.left = (dragPointerX - dragOffsetX) + "px";
+  draggedAreaGhost.style.top = (dragPointerY - dragOffsetY) + "px";
 }
 
-areasContainer.addEventListener("pointerdown", event => {
-  const handle = event.target.closest("[data-drag-handle]");
-  if (!handle || event.button !== 0 || draggedAreaElement) return;
-  const card = handle.closest(".area");
-  if (!card) return;
-  draggedAreaElement = card;
-  draggedPointerId = event.pointerId;
-  card.classList.add("dragging");
-  try { handle.setPointerCapture(event.pointerId); } catch (_) {}
-  event.preventDefault();
-});
-
-document.addEventListener("pointermove", event => {
-  if (!draggedAreaElement || event.pointerId !== draggedPointerId) return;
-  event.preventDefault();
-  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".area");
-  if (!target || target === draggedAreaElement || target.parentElement !== areasContainer) return;
+function placeDraggedArea() {
+  if (!draggedAreaElement) return;
+  const target = document.elementFromPoint(dragPointerX, dragPointerY)?.closest(".area");
+  if (!target || target === draggedAreaElement || target.parentElement !== areasContainer) {
+    areasContainer.querySelectorAll(".area.drop-target").forEach(card => card.classList.remove("drop-target"));
+    return;
+  }
 
   const rect = target.getBoundingClientRect();
-  const after = event.clientY > rect.top + rect.height / 2;
+  const after = dragPointerY > rect.top + rect.height / 2;
   areasContainer.querySelectorAll(".area.drop-target").forEach(card => card.classList.remove("drop-target"));
   target.classList.add("drop-target");
 
@@ -2024,6 +2033,80 @@ document.addEventListener("pointermove", event => {
   } else if (target !== draggedAreaElement.nextElementSibling) {
     areasContainer.insertBefore(draggedAreaElement, target);
   }
+}
+
+function autoScrollAreas() {
+  if (!draggedAreaElement) {
+    dragScrollFrame = null;
+    return;
+  }
+  const edge = 88;
+  const height = document.documentElement.clientHeight;
+  let speed = 0;
+  if (dragPointerY < edge) {
+    speed = -Math.ceil((edge - dragPointerY) / 7);
+  } else if (dragPointerY > height - edge) {
+    speed = Math.ceil((dragPointerY - (height - edge)) / 7);
+  }
+  if (speed) {
+    window.scrollBy(0, Math.max(-18, Math.min(18, speed)));
+    placeDraggedArea();
+  }
+  moveAreaGhost();
+  dragScrollFrame = requestAnimationFrame(autoScrollAreas);
+}
+
+function finishAreaDrag() {
+  if (!draggedAreaElement) return;
+  if (dragScrollFrame !== null) cancelAnimationFrame(dragScrollFrame);
+  dragScrollFrame = null;
+  if (draggedAreaGhost) draggedAreaGhost.remove();
+  areasContainer.querySelectorAll(".area").forEach(card => card.classList.remove("dragging", "drop-target"));
+  const ids = [...areasContainer.querySelectorAll(".area[data-area-id]")].map(card => card.dataset.areaId);
+  const byId = new Map(data.areas.map(area => [area.id, area]));
+  data.areas = ids.map(id => byId.get(id)).filter(Boolean);
+  draggedAreaElement = null;
+  draggedAreaGhost = null;
+  draggedPointerId = null;
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+areasContainer.addEventListener("pointerdown", event => {
+  const handle = event.target.closest("[data-drag-handle]");
+  if (!handle || event.button !== 0 || draggedAreaElement) return;
+  const card = handle.closest(".area");
+  if (!card) return;
+
+  const rect = card.getBoundingClientRect();
+  draggedAreaElement = card;
+  draggedPointerId = event.pointerId;
+  dragPointerX = event.clientX;
+  dragPointerY = event.clientY;
+  dragOffsetX = event.clientX - rect.left;
+  dragOffsetY = event.clientY - rect.top;
+
+  draggedAreaGhost = card.cloneNode(true);
+  draggedAreaGhost.classList.remove("dragging", "drop-target");
+  draggedAreaGhost.classList.add("area-drag-ghost");
+  draggedAreaGhost.setAttribute("aria-hidden", "true");
+  draggedAreaGhost.style.width = rect.width + "px";
+  draggedAreaGhost.style.left = rect.left + "px";
+  draggedAreaGhost.style.top = rect.top + "px";
+  document.body.appendChild(draggedAreaGhost);
+
+  card.classList.add("dragging");
+  try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+  event.preventDefault();
+  if (dragScrollFrame === null) dragScrollFrame = requestAnimationFrame(autoScrollAreas);
+});
+
+document.addEventListener("pointermove", event => {
+  if (!draggedAreaElement || event.pointerId !== draggedPointerId) return;
+  event.preventDefault();
+  dragPointerX = event.clientX;
+  dragPointerY = event.clientY;
+  moveAreaGhost();
+  placeDraggedArea();
 }, { passive: false });
 
 document.addEventListener("pointerup", event => {
