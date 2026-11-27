@@ -1292,10 +1292,12 @@ function showDisciplineCalendar() {
   ["home", "detail", "statistics", "achievements"].forEach(id => document.getElementById(id).classList.add("hidden"));
   document.getElementById("disciplineCalendar").classList.remove("hidden");
   renderDisciplineCalendar();
+  resetViewScroll();
 }
 function backFromDiscipline() {
   document.getElementById("disciplineCalendar").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
+  resetViewScroll();
 }
 document.getElementById("disciplineBtn").onclick = showDisciplineCalendar;
 document.getElementById("backFromDiscipline").onclick = backFromDiscipline;
@@ -1666,6 +1668,19 @@ function render() {
   }
 }
 
+// Сбрасываем прокрутку при переходе между экранами приложения.
+// Два кадра нужны, чтобы Safari на iPhone успел применить смену видимости блоков.
+function resetViewScroll() {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+  });
+}
+
 function showHome() {
   activeId = null;
 
@@ -1673,6 +1688,7 @@ function showHome() {
   document.getElementById("detail").classList.add("hidden");
 
   render();
+  resetViewScroll();
 }
 
 function openArea(id) {
@@ -1682,6 +1698,7 @@ function openArea(id) {
   document.getElementById("detail").classList.remove("hidden");
 
   render();
+  resetViewScroll();
 }
 
 function renderDetail(area) {
@@ -1932,12 +1949,14 @@ function showStatistics() {
   document.getElementById("detail").classList.add("hidden");
   document.getElementById("statistics").classList.remove("hidden");
   renderStatistics();
+  resetViewScroll();
 }
 
 function backFromStatistics() {
   statsAreaId = null;
   document.getElementById("statistics").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
+  resetViewScroll();
 }
 
 document.getElementById("statsBtn").onclick = showStatistics;
@@ -1962,10 +1981,12 @@ function showAchievements() {
     if (list) list.innerHTML = '<div class="empty">Не удалось отобразить достижения. Обнови страницу и попробуй ещё раз.</div>';
     console.error("Achievements render error:", error);
   }
+  resetViewScroll();
 }
 function backFromAchievements() {
   document.getElementById("achievements").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
+  resetViewScroll();
 }
 document.getElementById("achievementsBtn").onclick = showAchievements;
 document.getElementById("backFromAchievements").onclick = backFromAchievements;
