@@ -1688,10 +1688,12 @@ function resetViewScroll() {
 function restoreHomeScroll() {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      window.scrollTo(0, homeScrollPosition);
-      if (document.scrollingElement) document.scrollingElement.scrollTop = homeScrollPosition;
-      document.documentElement.scrollTop = homeScrollPosition;
-      document.body.scrollTop = homeScrollPosition;
+      // Плавно возвращаемся к месту, с которого открыли направление.
+      window.scrollTo({
+        left: 0,
+        top: homeScrollPosition,
+        behavior: "smooth"
+      });
     });
   });
 }
